@@ -1,0 +1,55 @@
+{
+  "started": true,
+  "players": {
+    "玩家1": {
+      "money": 1270,
+      "position": 10,
+      "properties": [
+        14,
+        6,
+        18,
+        10
+      ],
+      "jail_turns": 0,
+      "bankrupt": false,
+      "waiting_buy": null,
+      "waiting_upgrade": null
+    },
+    "玩家2": {
+      "money": 1870,
+      "position": 7,
+      "properties": [
+        8,
+        5,
+        12
+      ],
+      "jail_turns": 0,
+      "bankrupt": false,
+      "waiting_buy": null,
+      "waiting_upgrade": null
+    }
+  },
+  "turn_order": [
+    "玩家1",
+    "玩家2"
+  ],
+  "current_turn": 0,
+  "properties": {
+    "8": "玩家2",
+    "14": "玩家1",
+    "5": "玩家2",
+    "12": "玩家2",
+    "6": "玩家1",
+    "18": "玩家1",
+    "10": "玩家1"
+  },
+  "prop_levels": {
+    "8": 1,
+    "14": 1,
+    "5": 1,
+    "12": 1,
+    "6": 1,
+    "18": 1,
+    "10": 1
+  }
+}

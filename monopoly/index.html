@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>🎲 大富翁 · 多人联机版</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap');
+
+  :root {
+    --bg:       #0f0e17;
+    --surface:  #1a1a2e;
+    --card:     #16213e;
+    --accent:   #e94560;
+    --gold:     #ffd700;
+    --teal:     #0f3460;
+    --green:    #06d6a0;
+    --yellow:   #ffd166;
+    --purple:   #c77dff;
+    --text:     #fffffe;
+    --muted:    #a7a9be;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    font-family: 'Nunito', 'Microsoft YaHei', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ===== 登录界面 ===== */
+  #login-screen {
+    position: fixed; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at center, #1a1a2e 0%, #0f0e17 100%);
+    z-index: 100;
+  }
+  .login-box {
+    background: var(--card);
+    border: 1px solid #ffffff18;
+    border-radius: 24px;
+    padding: 48px 40px;
+    text-align: center;
+    width: 360px;
+    box-shadow: 0 24px 80px #00000080;
+  }
+  .login-box .logo { font-size: 64px; margin-bottom: 8px; }
+  .login-box h1 { font-size: 28px; font-weight: 900; color: var(--gold); margin-bottom: 4px; }
+  .login-box p  { color: var(--muted); margin-bottom: 28px; font-size: 14px; }
+  .login-box input {
+    width: 100%; padding: 14px 18px;
+    background: var(--surface); border: 2px solid #ffffff18;
+    border-radius: 12px; color: var(--text);
+    font-family: inherit; font-size: 16px; font-weight: 700;
+    outline: none; transition: border-color .2s;
+    margin-bottom: 16px;
+  }
+  .login-box input:focus { border-color: var(--accent); }
+  .login-box button {
+    width: 100%; padding: 14px;
+    background: var(--accent); border: none; border-radius: 12px;
+    color: white; font-family: inherit; font-size: 16px; font-weight: 800;
+    cursor: pointer; transition: transform .15s, box-shadow .15s;
+    box-shadow: 0 4px 20px #e9456060;
+  }
+  .login-box button:hover { transform: translateY(-2px); box-shadow: 0 8px 28px #e9456080; }
+
+  /* ===== 顶部栏 ===== */
+  #topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 28px;
+    background: var(--surface);
+    border-bottom: 1px solid #ffffff10;
+    position: sticky; top: 0; z-index: 10;
+  }
+  #topbar .title { font-size: 20px; font-weight: 900; color: var(--gold); }
+  #topbar .status { font-size: 13px; color: var(--muted); }
+
+  /* ===== 主布局 ===== */
+  #game-screen { display: none; }
+  .game-layout {
+    display: grid;
+    grid-template-columns: 1fr 520px 300px;
+    gap: 16px;
+    padding: 16px 20px;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+
+  /* ===== 玩家面板 ===== */
+  .panel {
+    background: var(--card);
+    border: 1px solid #ffffff10;
+    border-radius: 16px;
+    padding: 16px;
+  }
+  .panel h3 {
+    font-size: 13px; font-weight: 800;
+    color: var(--muted); letter-spacing: 1px;
+    text-transform: uppercase; margin-bottom: 12px;
+  }
+  .player-card {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 12px; border-radius: 12px;
+    margin-bottom: 8px;
+    background: var(--surface);
+    border: 2px solid transparent;
+    transition: border-color .2s;
+  }
+  .player-card.active { border-color: var(--gold); }
+  .player-card.bankrupt { opacity: .45; }
+  .player-avatar {
+    width: 36px; height: 36px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 900; font-size: 14px; color: white; flex-shrink: 0;
+  }
+  .player-info { flex: 1; min-width: 0; }
+  .player-name { font-weight: 800; font-size: 14px; }
+  .player-money { font-size: 12px; color: var(--green); font-weight: 700; }
+  .player-props { font-size: 11px; color: var(--muted); }
+  .player-total { font-size: 11px; color: var(--gold); font-weight: 700; }
+
+  /* ===== 棋盘 ===== */
+  #board-wrap {
+    display: flex; flex-direction: column; align-items: center; gap: 12px;
+  }
+  #board {
+    display: grid;
+    grid-template-columns: repeat(5, 96px);
+    grid-template-rows: repeat(5, 96px);
+    gap: 3px;
+    background: #ffffff0a;
+    border: 2px solid #ffffff15;
+    border-radius: 16px;
+    padding: 6px;
+  }
+  .cell {
+    border-radius: 10px;
+    padding: 4px;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: space-between;
+    position: relative; overflow: hidden;
+    cursor: default;
+    transition: transform .15s;
+    min-height: 0;
+  }
+  .cell:hover { transform: scale(1.04); z-index: 2; }
+  .cell-center {
+    grid-column: 2/5; grid-row: 2/5;
+    background: linear-gradient(135deg, #1a1a2e, #0f3460);
+    border-radius: 12px;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    border: 1px solid #ffffff10;
+  }
+  .cell-center .big-logo { font-size: 48px; }
+  .cell-center h2 { font-size: 18px; font-weight: 900; color: var(--gold); }
+  .cell-center p  { font-size: 11px; color: var(--muted); }
+  .cell-id {
+    position: absolute; top: 3px; left: 4px;
+    font-size: 9px; color: #ffffff50; font-weight: 700;
+  }
+  .cell-name {
+    font-size: 9px; font-weight: 800; color: white;
+    text-align: center; line-height: 1.2;
+    text-shadow: 0 1px 3px #00000080;
+    margin-top: 14px;
+  }
+  .cell-price {
+    font-size: 9px; font-weight: 700;
+    background: #00000030; border-radius: 4px;
+    padding: 1px 4px; color: white;
+    margin-bottom: 2px;
+  }
+  .cell-owner-bar {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    height: 18px; display: flex; align-items: center;
+    justify-content: center; gap: 3px;
+    font-size: 8px; font-weight: 800; color: white;
+  }
+  .cell-level-icon { font-size: 10px; }
+
+  /* 棋子 */
+  .pawn {
+    position: absolute;
+    width: 20px; height: 20px; border-radius: 50%;
+    border: 2px solid white;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 8px; font-weight: 900; color: white;
+    box-shadow: 0 2px 8px #00000060;
+    z-index: 5;
+    transition: all .15s;
+  }
+
+  /* ===== 按钮区 ===== */
+  #btn-area {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    width: 100%; max-width: 480px;
+  }
+  .btn {
+    padding: 12px 8px;
+    border: none; border-radius: 12px;
+    font-family: inherit; font-size: 13px; font-weight: 800;
+    cursor: pointer; transition: transform .15s, box-shadow .15s;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .btn:hover:not(:disabled) { transform: translateY(-2px); }
+  .btn:disabled { opacity: .35; cursor: not-allowed; }
+  .btn-roll    { background: var(--accent);  color: white; box-shadow: 0 4px 16px #e9456050; }
+  .btn-buy     { background: var(--green);   color: #0f0e17; box-shadow: 0 4px 16px #06d6a050; }
+  .btn-upgrade { background: var(--purple);  color: white; box-shadow: 0 4px 16px #c77dff50; }
+  .btn-skip    { background: var(--surface); color: var(--muted); border: 1px solid #ffffff15; }
+  .btn-start   { grid-column: span 2; background: var(--gold); color: #0f0e17; box-shadow: 0 4px 20px #ffd70050; font-size: 15px; }
+  .btn-status  { background: var(--teal); color: white; }
+
+  /* ===== 弹窗提示 ===== */
+  #modal-overlay {
+    position: fixed; inset: 0;
+    background: #00000080; backdrop-filter: blur(4px);
+    display: none; align-items: center; justify-content: center;
+    z-index: 50;
+  }
+  #modal-overlay.show { display: flex; }
+  .modal-box {
+    background: var(--card); border: 1px solid #ffffff18;
+    border-radius: 20px; padding: 32px 28px;
+    text-align: center; max-width: 340px; width: 90%;
+    box-shadow: 0 24px 64px #00000090;
+    animation: popIn .2s ease;
+  }
+  @keyframes popIn {
+    from { transform: scale(.85); opacity: 0; }
+    to   { transform: scale(1);   opacity: 1; }
+  }
+  .modal-box .modal-icon { font-size: 48px; margin-bottom: 8px; }
+  .modal-box h3 { font-size: 18px; font-weight: 900; margin-bottom: 8px; }
+  .modal-box p  { color: var(--muted); font-size: 14px; margin-bottom: 20px; line-height: 1.5; }
+  .modal-btns { display: flex; gap: 10px; }
+  .modal-btns button {
+    flex: 1; padding: 12px;
+    border: none; border-radius: 10px;
+    font-family: inherit; font-size: 14px; font-weight: 800;
+    cursor: pointer; transition: transform .15s;
+  }
+  .modal-btns button:hover { transform: translateY(-1px); }
+  .modal-btn-yes { background: var(--accent); color: white; }
+  .modal-btn-no  { background: var(--surface); color: var(--muted); border: 1px solid #ffffff15; }
+
+  /* ===== 日志 ===== */
+  #log-panel { display: flex; flex-direction: column; }
+  #log-panel .panel { flex: 1; display: flex; flex-direction: column; }
+  #log-box {
+    flex: 1; overflow-y: auto;
+    max-height: 520px;
+    font-size: 12px; line-height: 1.8;
+    padding-right: 4px;
+  }
+  #log-box::-webkit-scrollbar { width: 4px; }
+  #log-box::-webkit-scrollbar-track { background: transparent; }
+  #log-box::-webkit-scrollbar-thumb { background: #ffffff20; border-radius: 4px; }
+  .log-line { padding: 2px 0; border-bottom: 1px solid #ffffff06; }
+  .log-system  { color: #74b9ff; font-weight: 700; }
+  .log-move    { color: var(--green); }
+  .log-buy     { color: var(--purple); }
+  .log-rent    { color: #fd79a8; }
+  .log-chance  { color: var(--yellow); }
+  .log-tax     { color: var(--accent); }
+  .log-end     { color: var(--gold); font-weight: 900; font-size: 13px; }
+  .log-normal  { color: var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- 登录 -->
+<div id="login-screen">
+  <div class="login-box">
+    <div class="logo">🎲</div>
+    <h1>大 富 翁</h1>
+    <p>多人联机版 · 网页端</p>
+    <input id="name-input" type="text" placeholder="输入你的名字" maxlength="8" />
+    <button onclick="joinGame()">加入游戏</button>
+  </div>
+</div>
+
+<!-- 顶部栏 -->
+<div id="topbar" style="display:none">
+  <div class="title">🎲 大富翁 · 多人联机版</div>
+  <div class="status" id="top-status">连接中...</div>
+</div>
+
+<!-- 游戏主界面 -->
+<div id="game-screen">
+  <div class="game-layout">
+
+    <!-- 左：玩家面板 -->
+    <div>
+      <div class="panel">
+        <h3>👥 玩家资产</h3>
+        <div id="player-list"></div>
+      </div>
+    </div>
+
+    <!-- 中：棋盘 -->
+    <div id="board-wrap">
+      <div id="board"></div>
+      <div id="btn-area">
+        <button class="btn btn-roll"    id="btn-roll"    onclick="doAction('roll')"    disabled>🎲 掷骰子</button>
+        <button class="btn btn-status"  id="btn-status"  onclick="doAction('status')">📊 状态</button>
+        <button class="btn btn-skip"    id="btn-skip"    onclick="doAction('skip')"    style="display:none">⏭ 跳过</button>
+        <button class="btn btn-buy"     id="btn-buy"     onclick="doAction('buy')"     style="display:none">🏠 购买</button>
+        <button class="btn btn-upgrade" id="btn-upgrade" onclick="doAction('upgrade')" style="display:none">⬆️ 升级</button>
+        <button class="btn btn-start"   id="btn-start"   onclick="doAction('start')">▶ 开始游戏</button>
+      </div>
+    </div>
+
+    <!-- 右：日志 -->
+    <div id="log-panel">
+      <div class="panel" style="height:100%">
+        <h3>📋 游戏日志</h3>
+        <div id="log-box"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- 弹窗 -->
+<div id="modal-overlay">
+  <div class="modal-box">
+    <div class="modal-icon" id="modal-icon">🏠</div>
+    <h3 id="modal-title">是否购买？</h3>
+    <p id="modal-msg">确认操作</p>
+    <div class="modal-btns">
+      <button class="modal-btn-yes" id="modal-yes">确认</button>
+      <button class="modal-btn-no"  onclick="closeModal()">取消</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== 配置 =====
+const WS_URL = "ws://127.0.0.1:8765";
+const PLAYER_COLORS = ["#e94560","#06d6a0","#ffd166","#c77dff"];
+const PLAYER_EMOJIS = ["🔴","🟢","🟡","🟣"];
+
+const MAP_LAYOUT = [
+  [4,4],[3,4],[2,4],[1,4],[0,4],
+  [0,3],[0,2],[0,1],[0,0],
+  [1,0],[2,0],[3,0],[4,0],
+  [4,1],[4,2],[4,3],
+  [3,3],[2,3],[1,3],[1,2]
+];
+const CELL_NAMES  = ["起点","阳光大道","机会","朝阳路","税务局","火车站","长安街","机会","建国路","监狱","复兴路","机会","中关村","税务局","南京路","火车站","外滩","机会","淮海路","陆家嘴"];
+const CELL_TYPES  = ["start","property","chance","property","tax","station","property","chance","property","jail","property","chance","property","tax","property","station","property","chance","property","property"];
+const CELL_PRICES = [0,100,0,150,50,200,180,0,160,0,220,0,240,50,260,200,300,0,320,400];
+const CELL_RENTS  = [0,20,0,30,50,40,35,0,32,0,44,0,48,50,52,40,60,0,64,80];
+const CELL_COLORS = {start:"#06d6a0",property:"#4d96ff",chance:"#ffd166",tax:"#e94560",jail:"#c77dff",station:"#0f3460"};
+const LEVEL_ICONS = {1:"🛖",2:"🏠",3:"🏰"};
+const LEVEL_NAMES = {1:"茅房",2:"房子",3:"别墅"};
+
+let ws, myName, gameState = null;
+let animating = false;
+
+// ===== 连接 =====
+function countMoveSteps() {
+  if (!gameState || !gameState.players) return 0;
+  for (const name in gameState.players) {
+    const newPos = gameState.players[name].position;
+    const oldPos = prevPositions[name];
+    if (oldPos !== undefined && oldPos !== newPos) {
+      const total = 20;
+      if (newPos >= oldPos) return newPos - oldPos;
+      return (total - oldPos) + newPos;
+    }
+  }
+  return 0;
+}
+
+function joinGame() {
+  const name = document.getElementById("name-input").value.trim();
+  if (!name) return;
+  myName = name;
+
+  ws = new WebSocket(WS_URL);
+
+  ws.onopen = () => {
+    ws.send(JSON.stringify({name}));
+    document.getElementById("login-screen").style.display = "none";
+    document.getElementById("game-screen").style.display  = "block";
+    document.getElementById("topbar").style.display       = "flex";
+    document.getElementById("top-status").textContent     = `玩家：${name}`;
+    buildBoard();
+  };
+
+  ws.onmessage = e => {
+    const data = JSON.parse(e.data);
+    if (data.type === "log")   handleLog(data.msg);
+    if (data.type === "state") handleState(data.state);
+    if (data.type === "your_turn") {
+      setTopStatus("⚡ 轮到你了！");
+      document.getElementById("btn-roll").disabled = false;
+    }
+    if (data.type === "ask_buy") {
+  const steps = countMoveSteps();
+  setTimeout(() => showModal("🏠", "是否购买地产？", data.msg, "buy"), steps * 280 + 300);
+}
+if (data.type === "ask_upgrade") {
+  const steps = countMoveSteps();
+  setTimeout(() => showModal("⬆️", "是否升级地产？", data.msg, "upgrade"), steps * 280 + 300);
+}
+    if (data.type === "welcome") handleLog(data.msg);
+  };
+
+  ws.onerror = () => alert("连接失败，请先启动 server_ws.py");
+  ws.onclose = () => setTopStatus("❌ 连接已断开");
+}
+
+// ===== 发送动作 =====
+function doAction(action) {
+  if (!ws) return;
+  ws.send(JSON.stringify({action}));
+  if (action === "roll") document.getElementById("btn-roll").disabled = true;
+}
+
+// ===== 棋盘构建 =====
+function buildBoard() {
+  const board = document.getElementById("board");
+  board.innerHTML = "";
+
+  // 先创建5x5格子占位
+  const cells = {};
+  for (let r = 0; r < 5; r++) {
+    for (let c = 0; c < 5; c++) {
+      const div = document.createElement("div");
+      div.style.gridColumn = c+1;
+      div.style.gridRow    = r+1;
+      if (r>=1&&r<=3&&c>=1&&c<=3) {
+        // 中心区域
+        if (r===1&&c===1) {
+          div.style.gridColumn = "2/5";
+          div.style.gridRow    = "2/5";
+          div.className = "cell-center";
+          div.innerHTML = `<div class="big-logo">🎲</div><h2>大富翁</h2><p>多人联机版</p>`;
+          board.appendChild(div);
+        }
+      } else {
+        div.className = "cell";
+        board.appendChild(div);
+        cells[`${c},${r}`] = div;
+      }
+    }
+  }
+
+  // 填充格子内容
+  for (let i = 0; i < 20; i++) {
+    const [c, r] = MAP_LAYOUT[i];
+    const cell = cells[`${c},${r}`];
+    if (!cell) continue;
+    cell.id = `cell-${i}`;
+    const ctype = CELL_TYPES[i];
+    cell.style.background = CELL_COLORS[ctype] || "#4d96ff";
+
+    cell.innerHTML = `
+      <span class="cell-id">${i}</span>
+      <div class="cell-name">${CELL_NAMES[i]}</div>
+      <div class="cell-price" id="cell-price-${i}">
+        ${CELL_PRICES[i] > 0 ? "¥"+CELL_PRICES[i] : getTypeLabel(ctype)}
+      </div>
+      <div class="cell-owner-bar" id="cell-owner-${i}"></div>
+    `;
+  }
+}
+
+function getTypeLabel(t) {
+  return {start:"起点",chance:"机会",tax:"缴税",jail:"监狱",station:"车站"}[t] || "";
+}
+
+// ===== 更新棋盘格子状态 =====
+function updateCells(state) {
+  if (!state) return;
+  const props   = state.properties  || {};
+  const levels  = state.prop_levels || {};
+  const players = state.players     || {};
+
+  for (let i = 0; i < 20; i++) {
+    const ownerBar  = document.getElementById(`cell-owner-${i}`);
+    const priceDiv  = document.getElementById(`cell-price-${i}`);
+    const ctype     = CELL_TYPES[i];
+    if (!ownerBar) continue;
+
+    const ownerName = props[String(i)];
+    const level     = parseInt(levels[String(i)] || 1);
+
+    if (ownerName && (ctype === "property" || ctype === "station")) {
+      const ownerIdx = state.turn_order ? state.turn_order.indexOf(ownerName) : 0;
+      const color    = PLAYER_COLORS[ownerIdx % 4];
+      const rentMult = {1:1,2:2,3:4}[level];
+      const rent     = CELL_RENTS[i] * rentMult;
+      ownerBar.style.background = color;
+      ownerBar.innerHTML = `<span class="cell-level-icon">${LEVEL_ICONS[level]}</span><span>${ownerName.slice(0,3)} 租${rent}</span>`;
+      if (priceDiv) priceDiv.textContent = `¥${CELL_PRICES[i]}`;
+    } else {
+      ownerBar.style.background = "transparent";
+      ownerBar.innerHTML = "";
+    }
+  }
+}
+
+// ===== 棋子动画 =====
+let prevPositions = {};
+
+function updatePawns(state) {
+  // 清除所有旧棋子
+  document.querySelectorAll(".pawn").forEach(p => p.remove());
+
+  if (!state || !state.players) return;
+  const order = state.turn_order || [];
+
+  order.forEach((name, idx) => {
+    const p = state.players[name];
+    if (!p || p.bankrupt) return;
+    const pos  = p.position;
+    const cell = document.getElementById(`cell-${pos}`);
+    if (!cell) return;
+
+    const pawn = document.createElement("div");
+    pawn.className = "pawn";
+    pawn.style.background = PLAYER_COLORS[idx % 4];
+    pawn.textContent = name[0].toUpperCase();
+
+    const offset_x = (idx % 2) * 22;
+    const offset_y = Math.floor(idx / 2) * 22;
+    pawn.style.right  = (4 + offset_x) + "px";
+    pawn.style.bottom = (20 + offset_y) + "px";
+
+    cell.appendChild(pawn);
+  });
+}
+
+// ===== 动画移动（逐格） =====
+function animateMove(name, fromPos, toPos, callback) {
+  const total = 20;
+  let steps = [];
+  if (toPos >= fromPos) {
+    steps = Array.from({length: toPos - fromPos}, (_, i) => fromPos + i + 1);
+  } else {
+    steps = [
+      ...Array.from({length: total - fromPos}, (_, i) => fromPos + i + 1).map(x => x % total),
+      ...Array.from({length: toPos + 1}, (_, i) => i)
+    ];
+  }
+
+  let i = 0;
+  const tempState = JSON.parse(JSON.stringify(gameState));
+
+  function step() {
+    if (i >= steps.length) {
+      if (callback) callback();
+      return;
+    }
+    tempState.players[name].position = steps[i];
+    updatePawns(tempState);
+    i++;
+    setTimeout(step, 280);
+  }
+  step();
+}
+
+// ===== 状态更新 =====
+function handleState(state) {
+  gameState = state;
+
+  // 检测移动并做动画，动画结束后再更新棋盘
+  let hasAnimation = false;
+  for (const name in state.players) {
+    const newPos = state.players[name].position;
+    const oldPos = prevPositions[name];
+    if (oldPos !== undefined && oldPos !== newPos && !state.players[name].bankrupt) {
+      hasAnimation = true;
+      animateMove(name, oldPos, newPos, () => {
+        // 动画结束后才更新所有状态
+        for (const n in state.players) {
+          prevPositions[n] = state.players[n].position;
+        }
+        updatePawns(state);
+        updateCells(state);
+        updatePlayerPanel(state);
+      });
+    }
+  }
+
+  // 没有动画时直接更新
+  if (!hasAnimation) {
+    for (const n in state.players) {
+      prevPositions[n] = state.players[n].position;
+    }
+    updatePawns(state);
+    updateCells(state);
+    updatePlayerPanel(state);
+  }
+
+  // 顶部状态
+  const order = state.turn_order || [];
+  const curr  = order[state.current_turn];
+  if (state.started) {
+    if (curr === myName) {
+      setTopStatus("⚡ 轮到你了！");
+    } else {
+      setTopStatus(`⏳ 等待 ${curr} 操作...`);
+    }
+  } else {
+    setTopStatus("等待开始游戏...");
+  }
+}
+
+// ===== 玩家面板 =====
+function updatePlayerPanel(state) {
+  if (!state) return;
+  const list  = document.getElementById("player-list");
+  const order = state.turn_order && state.turn_order.length > 0
+    ? state.turn_order : state.player_list || [];
+  const curr  = order[state.current_turn];
+
+  list.innerHTML = "";
+  order.forEach((name, idx) => {
+    const p = state.players[name];
+    if (!p) return;
+    const propCount = Object.values(state.properties||{}).filter(o=>o===name).length;
+    const div = document.createElement("div");
+    div.className = "player-card" +
+      (name === curr && state.started ? " active" : "") +
+      (p.bankrupt ? " bankrupt" : "");
+
+    div.innerHTML = `
+      <div class="player-avatar" style="background:${PLAYER_COLORS[idx%4]}">
+        ${PLAYER_EMOJIS[idx%4]}
+      </div>
+      <div class="player-info">
+        <div class="player-name">${name}${p.bankrupt?" 💀":""}</div>
+        <div class="player-money">💰 ${p.money} 元</div>
+        <div class="player-props">🏠 ${propCount} 处地产</div>
+        <div class="player-total">📈 总资产 ${p.total} 元</div>
+      </div>
+    `;
+    list.appendChild(div);
+  });
+}
+
+// ===== 日志 =====
+function handleLog(msg) {
+  const box = document.getElementById("log-box");
+  const div = document.createElement("div");
+  div.className = "log-line " + getLogClass(msg);
+  div.textContent = msg;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+function getLogClass(msg) {
+  if (msg.includes("[游戏结束]")||msg.includes("[结算]")) return "log-end";
+  if (msg.includes("[加入]")||msg.includes("[游戏]")||msg.includes("[回合]")||msg.includes("[提示]")) return "log-system";
+  if (msg.includes("[移动]")||msg.includes("[骰子]")) return "log-move";
+  if (msg.includes("[购买]")||msg.includes("[升级]")) return "log-buy";
+  if (msg.includes("[租金]")) return "log-rent";
+  if (msg.includes("[机会]")||msg.includes("[起点]")) return "log-chance";
+  if (msg.includes("[税务]")||msg.includes("[破产]")) return "log-tax";
+  return "log-normal";
+}
+
+// ===== 弹窗 =====
+let pendingAction = null;
+function showModal(icon, title, msg, action) {
+  document.getElementById("modal-icon").textContent  = icon;
+  document.getElementById("modal-title").textContent = title;
+  document.getElementById("modal-msg").textContent   = msg;
+  document.getElementById("modal-yes").onclick = () => { doAction(action); closeModal(); };
+  document.getElementById("modal-overlay").classList.add("show");
+  pendingAction = action;
+}
+function closeModal() {
+  document.getElementById("modal-overlay").classList.remove("show");
+  if (pendingAction) { doAction("skip"); pendingAction = null; }
+}
+
+function setTopStatus(msg) {
+  document.getElementById("top-status").textContent = msg;
+}
+
+document.getElementById("name-input").addEventListener("keydown", e => {
+  if (e.key === "Enter") joinGame();
+});
+</script>
+</body>
+</html>
